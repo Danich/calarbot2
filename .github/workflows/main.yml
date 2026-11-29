@@ -58,16 +58,22 @@ jobs:
 
           git pull --ff-only
 
+          # `docker compose`, not `docker-compose`: the standalone v1 binary is
+          # gone from the rebuilt host, where docker ships compose as a plugin
+          # (docker-compose-plugin, the same one ansible drives through
+          # community.docker.docker_compose_v2). Calling the old name exited 127
+          # and took the deploy with it.
+          #
           # Quoted "$SERVICES", not '$SERVICES'. With single quotes grep matched
           # the literal string, so the all branch never ran and a change under
-          # common/ or botModules/ fell through to `docker-compose build all`,
+          # common/ or botModules/ fell through to `docker compose build all`,
           # which is not a service.
           if echo "$SERVICES" | grep -qw 'all'; then
-            docker-compose up --build -d
+            docker compose up --build -d
           else
             for service in $SERVICES; do
-              docker-compose build "$service"
-              docker-compose up -d "$service"
+              docker compose build "$service"
+              docker compose up -d "$service"
             done
           fi
           ENDSSH
