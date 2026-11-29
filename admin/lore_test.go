@@ -214,3 +214,117 @@ func TestPersonasKeepsPersonaWithNoPersonaRow(t *testing.T) {
 		t.Fatalf("got %+v, want ID 9 with empty key", ps)
 	}
 }
+
+func TestRecordsReturnsLiveOnlyByDefault(t *testing.T) {
+	r, db := newLoreFixture(t, true)
+	summary := insertLore(t, db, -1, 1, 1, "summary", 30, nil)
+	insertLore(t, db, -1, 1, 0, "absorbed", 10, summary)
+	live := insertLore(t, db, -1, 1, 0, "live", 20, nil)
+
+	got, err := r.Records(-1, 1, false, 100)
+	if err != nil {
+		t.Fatalf("Records: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("len = %d, want 2: %+v", len(got), got)
+	}
+	for _, e := range got {
+		if e.Covered {
+			t.Fatalf("covered record leaked into live listing: %+v", e)
+		}
+		if e.ID != live && e.ID != summary {
+			t.Fatalf("unexpected record %+v", e)
+		}
+	}
+}
+
+func TestRecordsNewestFirst(t *testing.T) {
+	r, db := newLoreFixture(t, true)
+	a := insertLore(t, db, -1, 1, 0, "a", 10, nil)
+	b := insertLore(t, db, -1, 1, 0, "b", 5, nil) // older ts, newer id: order is by id
+	c := insertLore(t, db, -1, 1, 1, "c", 20, nil)
+
+	got, err := r.Records(-1, 1, false, 100)
+	if err != nil {
+		t.Fatalf("Records: %v", err)
+	}
+	if len(got) != 3 || got[0].ID != c || got[1].ID != b || got[2].ID != a {
+		t.Fatalf("order = %+v, want ids %d, %d, %d", got, c, b, a)
+	}
+	if got[0].Level != 1 || got[0].Text != "c" || got[0].TS != 20 {
+		t.Fatalf("fields = %+v", got[0])
+	}
+}
+
+func TestRecordsWithCoveredCarriesCoveringTime(t *testing.T) {
+	r, db := newLoreFixture(t, true)
+	summary := insertLore(t, db, -1, 1, 1, "summary", 300, nil)
+	absorbed := insertLore(t, db, -1, 1, 0, "absorbed", 10, summary)
+
+	got, err := r.Records(-1, 1, true, 100)
+	if err != nil {
+		t.Fatalf("Records: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("len = %d, want 2: %+v", len(got), got)
+	}
+	for _, e := range got {
+		switch e.ID {
+		case absorbed:
+			if !e.Covered || e.CoveredTS != 300 {
+				t.Fatalf("absorbed = %+v, want Covered with CoveredTS 300", e)
+			}
+		case summary:
+			if e.Covered || e.CoveredTS != 0 {
+				t.Fatalf("summary = %+v, want live", e)
+			}
+		}
+	}
+}
+
+func TestRecordsSurvivesMissingSummaryRow(t *testing.T) {
+	r, db := newLoreFixture(t, true)
+	insertLore(t, db, -1, 1, 0, "orphan", 10, 9999)
+
+	got, err := r.Records(-1, 1, true, 100)
+	if err != nil {
+		t.Fatalf("Records: %v", err)
+	}
+	if len(got) != 1 || !got[0].Covered || got[0].CoveredTS != 0 {
+		t.Fatalf("got %+v, want one Covered record with CoveredTS 0", got)
+	}
+}
+
+func TestRecordsRespectsLimit(t *testing.T) {
+	r, db := newLoreFixture(t, true)
+	for i := 0; i < 5; i++ {
+		insertLore(t, db, -1, 1, 0, "x", int64(i), nil)
+	}
+
+	got, err := r.Records(-1, 1, false, 3)
+	if err != nil {
+		t.Fatalf("Records: %v", err)
+	}
+	if len(got) != 3 {
+		t.Fatalf("len = %d, want 3", len(got))
+	}
+}
+
+func TestCountsSplitsLiveAndCovered(t *testing.T) {
+	r, db := newLoreFixture(t, true)
+	summary := insertLore(t, db, -1, 1, 1, "s", 30, nil)
+	insertLore(t, db, -1, 1, 0, "a", 10, summary)
+	insertLore(t, db, -1, 1, 0, "b", 11, summary)
+	insertLore(t, db, -1, 1, 0, "c", 20, nil)
+	// Other chat and other persona must not be counted.
+	insertLore(t, db, -2, 1, 0, "d", 20, nil)
+	insertLore(t, db, -1, 2, 0, "e", 20, nil)
+
+	got, err := r.Counts(-1, 1)
+	if err != nil {
+		t.Fatalf("Counts: %v", err)
+	}
+	if want := (LoreCounts{Live: 2, Covered: 2}); got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}

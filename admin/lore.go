@@ -2,6 +2,8 @@ package main
 
 import (
 	"database/sql"
+
+	_ "modernc.org/sqlite"
 )
 
 // LoreReader reads the aiAnswer lore tables from the shared sqlite file.
@@ -84,4 +86,58 @@ func (r *LoreReader) Personas(chatID int64) ([]LorePersona, error) {
 		out = append(out, p)
 	}
 	return out, rows.Err()
+}
+
+// LoreEntry is one lore record. Events (level 0) and summaries (higher levels)
+// share the type; CoveredTS is the covering summary's ts, 0 when not covered or
+// when that summary row is gone.
+type LoreEntry struct {
+	ID        int64
+	Level     int
+	Text      string
+	TS        int64
+	Covered   bool
+	CoveredTS int64
+}
+
+// Records returns newest-first records of one (chat, persona). The self-join is
+// LEFT so a dangling covered_by still yields the record, with a NULL covering ts.
+func (r *LoreReader) Records(chatID, personaID int64, withCovered bool, limit int) ([]LoreEntry, error) {
+	q := `
+		SELECT l.id, l.level, l.text, l.ts, l.covered_by IS NOT NULL, c.ts
+		FROM lore l LEFT JOIN lore c ON c.id = l.covered_by
+		WHERE l.chat_id = ? AND l.persona_id = ?`
+	if !withCovered {
+		q += ` AND l.covered_by IS NULL`
+	}
+	q += ` ORDER BY l.id DESC LIMIT ?`
+	rows, err := r.db.Query(q, chatID, personaID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []LoreEntry
+	for rows.Next() {
+		var e LoreEntry
+		var coveredTS sql.NullInt64
+		if err := rows.Scan(&e.ID, &e.Level, &e.Text, &e.TS, &e.Covered, &coveredTS); err != nil {
+			return nil, err
+		}
+		e.CoveredTS = coveredTS.Int64
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+type LoreCounts struct {
+	Live    int
+	Covered int
+}
+
+func (r *LoreReader) Counts(chatID, personaID int64) (LoreCounts, error) {
+	var c LoreCounts
+	err := r.db.QueryRow(`
+		SELECT COALESCE(SUM(covered_by IS NULL), 0), COALESCE(SUM(covered_by IS NOT NULL), 0)
+		FROM lore WHERE chat_id = ? AND persona_id = ?`, chatID, personaID).Scan(&c.Live, &c.Covered)
+	return c, err
 }
