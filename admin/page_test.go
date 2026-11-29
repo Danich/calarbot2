@@ -142,3 +142,36 @@ func TestPageSurvivesUnreachableModule(t *testing.T) {
 		t.Error("page has no toggle for the unreachable module")
 	}
 }
+
+func indexBody(t *testing.T, p *Page) string {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	p.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; want 200", rec.Code)
+	}
+	return rec.Body.String()
+}
+
+func TestIndexShowsLoreTabWhenLoreExists(t *testing.T) {
+	s, r, _ := newLoreFixtureWithStore(t, true)
+	body := indexBody(t, &Page{Store: s, Registry: NewRegistry(nil, time.Minute), Lore: r})
+	if !strings.Contains(body, `href="/lore"`) {
+		t.Error("nav lacks the lore tab")
+	}
+}
+
+func TestIndexHidesLoreTabWithoutLoreTables(t *testing.T) {
+	s, r, _ := newLoreFixtureWithStore(t, false)
+	body := indexBody(t, &Page{Store: s, Registry: NewRegistry(nil, time.Minute), Lore: r})
+	if strings.Contains(body, `href="/lore"`) {
+		t.Error("lore tab shown although the lore tables are missing")
+	}
+}
+
+func TestIndexRendersWithNilLoreReader(t *testing.T) {
+	p, _ := testPage(t)
+	if strings.Contains(indexBody(t, p), `href="/lore"`) {
+		t.Error("lore tab shown without a reader")
+	}
+}

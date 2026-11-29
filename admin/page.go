@@ -22,6 +22,9 @@ var indexTemplate = template.Must(template.ParseFS(templateFS, "templates/index.
 type Page struct {
 	Store    *settings.Store
 	Registry *Registry
+	// Lore is nil when the reader could not be opened; the panel then simply
+	// has no lore tab.
+	Lore *LoreReader
 }
 
 type fieldView struct {
@@ -53,6 +56,7 @@ type dmView struct {
 type pageView struct {
 	Channels []channelView
 	DMs      []dmView
+	HasLore  bool
 }
 
 var typeLabels = map[string]string{
@@ -82,6 +86,16 @@ func (p *Page) Handler() http.HandlerFunc {
 
 func (p *Page) view() (pageView, error) {
 	var view pageView
+
+	// Checked on every render: the aiAnswer module may create its tables after
+	// the panel has started.
+	if p.Lore != nil {
+		has, err := p.Lore.HasLore()
+		if err != nil {
+			log.Printf("check lore tables: %v", err)
+		}
+		view.HasLore = has
+	}
 
 	chats, err := p.Store.ListChats()
 	if err != nil {
