@@ -94,7 +94,7 @@ func (p *Page) view() (pageView, error) {
 		if err != nil {
 			log.Printf("check lore tables: %v", err)
 		}
-		view.HasLore = has && err == nil
+		view.HasLore = has
 	}
 
 	chats, err := p.Store.ListChats()

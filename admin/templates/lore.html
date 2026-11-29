@@ -19,12 +19,18 @@
 
   {{if .Chats}}
   <form method="get" class="row">
-    <select class="input" name="chat" onchange="this.form.persona.selectedIndex = 0; this.form.submit()">
-      {{range .Chats}}<option value="{{.ID}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}
-    </select>
-    <select class="input" name="persona" onchange="this.form.submit()">
-      {{range .Personas}}<option value="{{.Key}}" {{if .Selected}}selected{{end}}>{{.Key}}</option>{{end}}
-    </select>
+    <label class="field">
+      <span>Чат</span>
+      <select class="input" name="chat" onchange="this.form.persona.selectedIndex = 0; this.form.submit()">
+        {{range .Chats}}<option value="{{.ID}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <label class="field">
+      <span>Персона</span>
+      <select class="input" name="persona" onchange="this.form.submit()">
+        {{range .Personas}}<option value="{{.Token}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
     <label class="row"><input type="checkbox" name="covered" value="1" {{if .ShowCovered}}checked{{end}} onchange="this.form.submit()">показывать вошедшие в сводки</label>
   </form>
   {{end}}

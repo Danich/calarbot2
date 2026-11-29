@@ -29,7 +29,8 @@ type loreChatOption struct {
 }
 
 type lorePersonaOption struct {
-	Key      string
+	Token    string
+	Label    string
 	Selected bool
 }
 
@@ -50,6 +51,15 @@ type loreView struct {
 	ShowCovered bool
 	Truncated   bool
 	Limit       int
+}
+
+// personaToken is what the persona dropdown submits and shows: the key, or the
+// raw id for a persona whose row is gone, so it stays selectable and visible.
+func personaToken(p LorePersona) string {
+	if p.Key != "" {
+		return p.Key
+	}
+	return strconv.FormatInt(p.ID, 10)
 }
 
 func loreLevelLabel(level int) string {
@@ -113,9 +123,10 @@ func (p *LorePage) view(chatID int64, hasChat bool, personaKey string, showCover
 		chatID = chats[0].ID
 	}
 	for _, c := range chats {
-		label := c.Title
-		if label == "" {
-			label = strconv.FormatInt(c.ID, 10)
+		// The id disambiguates chats that share a title.
+		label := strconv.FormatInt(c.ID, 10)
+		if c.Title != "" {
+			label = c.Title + " (" + label + ")"
 		}
 		view.Chats = append(view.Chats, loreChatOption{ID: c.ID, Label: label, Selected: c.ID == chatID})
 	}
@@ -127,14 +138,21 @@ func (p *LorePage) view(chatID int64, hasChat bool, personaKey string, showCover
 	if len(personas) == 0 {
 		return view, nil
 	}
+	// The dropdown is in key order, but the default is the persona with the
+	// newest record: after a persona swap that is the live biography.
 	chosen := personas[0]
 	for _, ps := range personas {
-		if ps.Key == personaKey {
+		if ps.LastTS > chosen.LastTS {
 			chosen = ps
 		}
 	}
 	for _, ps := range personas {
-		view.Personas = append(view.Personas, lorePersonaOption{Key: ps.Key, Selected: ps.ID == chosen.ID})
+		if personaKey != "" && personaToken(ps) == personaKey {
+			chosen = ps
+		}
+	}
+	for _, ps := range personas {
+		view.Personas = append(view.Personas, lorePersonaOption{Token: personaToken(ps), Label: personaToken(ps), Selected: ps.ID == chosen.ID})
 	}
 
 	records, err := p.Reader.Records(chatID, chosen.ID, showCovered, loreLimit+1)

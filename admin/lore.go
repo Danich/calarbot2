@@ -7,7 +7,9 @@ import (
 )
 
 // LoreReader reads the aiAnswer lore tables from the shared sqlite file.
-// It never writes: the tables belong to aiAnswer and may not exist yet.
+// It never writes: the tables belong to aiAnswer and may not exist yet, and the
+// handle itself refuses writes (query_only), so the promise is not just a
+// convention of the queries below.
 type LoreReader struct {
 	db *sql.DB
 }
@@ -15,16 +17,18 @@ type LoreReader struct {
 type LoreChat struct {
 	ID    int64
 	Title string
-	Type  string
 }
 
 type LorePersona struct {
 	ID  int64
 	Key string
+	// LastTS is the newest record's ts; the page defaults to the persona with
+	// the largest one, while the list itself stays in key order.
+	LastTS int64
 }
 
 func NewLoreReader(path string) (*LoreReader, error) {
-	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=query_only(true)")
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +49,7 @@ func (r *LoreReader) HasLore() (bool, error) {
 // LEFT JOIN keeps a chat the panel has no row for instead of hiding its lore.
 func (r *LoreReader) Chats() ([]LoreChat, error) {
 	rows, err := r.db.Query(`
-		SELECT l.chat_id, COALESCE(c.title, ''), COALESCE(c.type, '')
+		SELECT l.chat_id, COALESCE(c.title, '')
 		FROM lore l LEFT JOIN chats c ON c.id = l.chat_id
 		GROUP BY l.chat_id
 		ORDER BY MAX(l.ts) DESC, l.chat_id`)
@@ -56,7 +60,7 @@ func (r *LoreReader) Chats() ([]LoreChat, error) {
 	var out []LoreChat
 	for rows.Next() {
 		var c LoreChat
-		if err := rows.Scan(&c.ID, &c.Title, &c.Type); err != nil {
+		if err := rows.Scan(&c.ID, &c.Title); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -68,7 +72,7 @@ func (r *LoreReader) Chats() ([]LoreChat, error) {
 // the personas table keeps its records, so it is listed with an empty Key.
 func (r *LoreReader) Personas(chatID int64) ([]LorePersona, error) {
 	rows, err := r.db.Query(`
-		SELECT l.persona_id, COALESCE(p.key, '')
+		SELECT l.persona_id, COALESCE(p.key, ''), MAX(l.ts)
 		FROM lore l LEFT JOIN personas p ON p.id = l.persona_id
 		WHERE l.chat_id = ?
 		GROUP BY l.persona_id
@@ -80,7 +84,7 @@ func (r *LoreReader) Personas(chatID int64) ([]LorePersona, error) {
 	var out []LorePersona
 	for rows.Next() {
 		var p LorePersona
-		if err := rows.Scan(&p.ID, &p.Key); err != nil {
+		if err := rows.Scan(&p.ID, &p.Key, &p.LastTS); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

@@ -133,7 +133,7 @@ func TestChatsListsOnlyChatsWithLore(t *testing.T) {
 	if len(chats) != 1 {
 		t.Fatalf("len = %d, want 1: %+v", len(chats), chats)
 	}
-	if want := (LoreChat{ID: -1, Title: "with lore", Type: "supergroup"}); chats[0] != want {
+	if want := (LoreChat{ID: -1, Title: "with lore"}); chats[0] != want {
 		t.Fatalf("got %+v, want %+v", chats[0], want)
 	}
 }
@@ -168,10 +168,10 @@ func TestChatsKeepsEmptyTitle(t *testing.T) {
 	if len(chats) != 2 {
 		t.Fatalf("len = %d, want 2: %+v", len(chats), chats)
 	}
-	if chats[0].ID != 42 || chats[0].Title != "" || chats[0].Type != "private" {
+	if chats[0].ID != 42 || chats[0].Title != "" {
 		t.Fatalf("known chat = %+v", chats[0])
 	}
-	if chats[1].ID != 77 || chats[1].Title != "" || chats[1].Type != "" {
+	if chats[1].ID != 77 || chats[1].Title != "" {
 		t.Fatalf("unknown chat = %+v", chats[1])
 	}
 }
@@ -188,7 +188,7 @@ func TestPersonasListsBothPersonasOfAChat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Personas: %v", err)
 	}
-	want := []LorePersona{{ID: 2, Key: "alpha"}, {ID: 1, Key: "zeta"}}
+	want := []LorePersona{{ID: 2, Key: "alpha", LastTS: 12}, {ID: 1, Key: "zeta", LastTS: 11}}
 	if len(ps) != 2 || ps[0] != want[0] || ps[1] != want[1] {
 		t.Fatalf("got %+v, want %+v", ps, want)
 	}
@@ -218,7 +218,7 @@ func TestPersonasKeepsPersonaWithNoPersonaRow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Personas: %v", err)
 	}
-	if len(ps) != 1 || ps[0].ID != 9 || ps[0].Key != "" {
+	if len(ps) != 1 || ps[0].ID != 9 || ps[0].Key != "" || ps[0].LastTS != 10 {
 		t.Fatalf("got %+v, want ID 9 with empty key", ps)
 	}
 }
@@ -334,5 +334,12 @@ func TestCountsSplitsLiveAndCovered(t *testing.T) {
 	}
 	if want := (LoreCounts{Live: 2, Covered: 2}); got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestLoreReaderRefusesWrites(t *testing.T) {
+	r, _ := newLoreFixture(t, true)
+	if _, err := r.db.Exec(`INSERT INTO lore (chat_id, persona_id, level, text, ts) VALUES (1, 1, 0, 'x', 1)`); err == nil {
+		t.Fatal("write through the reader succeeded; handle must be query_only")
 	}
 }
