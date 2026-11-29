@@ -107,7 +107,7 @@ func TestLorePageCoveredParamShowsCovered(t *testing.T) {
 		t.Errorf("covered record shown without covered=1")
 	}
 	_, shown := getLore(t, r, "?chat=10&covered=1")
-	for _, want := range []string{"absorbed event", "в сводке", loreDate(3000)} {
+	for _, want := range []string{"absorbed event", loreDate(1000), "в сводке от " + loreDate(3000)} {
 		if !strings.Contains(shown, want) {
 			t.Errorf("body lacks %q", want)
 		}
@@ -121,8 +121,8 @@ func TestLorePageSaysWhenTruncated(t *testing.T) {
 	for i := 0; i < loreLimit; i++ {
 		insertLore(t, db, 10, 1, 0, fmt.Sprintf("event %d", i), int64(1000+i), nil)
 	}
-	if _, body := getLore(t, r, ""); !strings.Contains(body, "показаны последние") {
-		t.Errorf("truncation notice missing at exactly loreLimit records")
+	if _, body := getLore(t, r, ""); strings.Contains(body, "показаны последние") {
+		t.Errorf("false truncation notice at exactly loreLimit records")
 	}
 
 	insertLore(t, db, 10, 1, 0, "one more", 99999, nil)

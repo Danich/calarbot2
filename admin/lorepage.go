@@ -124,14 +124,18 @@ func (p *LorePage) view(chatID int64, hasChat bool, personaKey string, showCover
 		view.Personas = append(view.Personas, lorePersonaOption{Key: ps.Key, Selected: ps.ID == chosen.ID})
 	}
 
-	records, err := p.Reader.Records(chatID, chosen.ID, showCovered, loreLimit)
+	records, err := p.Reader.Records(chatID, chosen.ID, showCovered, loreLimit+1)
 	if err != nil {
 		return view, err
 	}
 	if view.Counts, err = p.Reader.Counts(chatID, chosen.ID); err != nil {
 		return view, err
 	}
-	view.Truncated = len(records) == loreLimit
+	// One extra row tells "exactly loreLimit" apart from "more were cut".
+	view.Truncated = len(records) > loreLimit
+	if view.Truncated {
+		records = records[:loreLimit]
+	}
 	for _, rec := range records {
 		rv := loreRecordView{
 			Level:      rec.Level,
