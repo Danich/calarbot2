@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>calarbot2 — лор</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav class="nav">
+  <span class="brand">calarbot2</span>
+  <a class="tab" href="/">Каналы</a>
+  <a class="tab" href="/">Личные сообщения</a>
+  <a class="tab is-active" href="/lore">Лор</a>
+</nav>
+
+<main class="column">
+  <header class="head"><h1>Лор</h1><span class="count">{{.Counts.Live}}</span></header>
+
+  {{if .Chats}}
+  <form method="get" class="row">
+    <select class="input" name="chat" onchange="this.form.persona.selectedIndex = 0; this.form.submit()">
+      {{range .Chats}}<option value="{{.ID}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+    <select class="input" name="persona" onchange="this.form.submit()">
+      {{range .Personas}}<option value="{{.Key}}" {{if .Selected}}selected{{end}}>{{.Key}}</option>{{end}}
+    </select>
+    <label class="row"><input type="checkbox" name="covered" value="1" {{if .ShowCovered}}checked{{end}} onchange="this.form.submit()">показывать вошедшие в сводки</label>
+  </form>
+  {{end}}
+
+  {{if .Records}}
+  <p class="muted">Живых записей: {{.Counts.Live}}, вошло в сводки: {{.Counts.Covered}}.{{if .Truncated}} Записей больше, чем влезает: показаны последние {{.Limit}}.{{end}}</p>
+  <div class="list">
+    {{range .Records}}
+    <article class="card{{if .Covered}} is-covered{{end}}">
+      <div class="row">
+        <span class="tag tag-outline level level-{{.Level}}">{{.LevelLabel}}</span>
+        <span class="muted">{{.TimeText}}</span>
+        {{if .Covered}}<span class="muted">в сводке{{if .CoveredTimeText}} от {{.CoveredTimeText}}{{end}}</span>{{end}}
+      </div>
+      <p class="lore-text">{{.Text}}</p>
+    </article>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="muted">Лор пока пуст</p>
+  {{end}}
+</main>
+</body>
+</html>
