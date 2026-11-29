@@ -66,6 +66,15 @@ func main() {
 	// заведённая без перезапуска, должна появиться в выпадашке сама.
 	registry := NewRegistry(moduleURLs(config), 30*time.Second)
 	page := &Page{Store: store, Registry: registry}
+	// A panel that cannot read lore is still a working panel: carry on without
+	// the tab instead of dying.
+	lore, err := NewLoreReader(config.SQLitePath)
+	if err != nil {
+		log.Printf("lore reader disabled: %v", err)
+	} else {
+		defer lore.Close()
+		page.Lore = lore
+	}
 	api := &API{
 		Store:    store,
 		Registry: registry,
@@ -79,6 +88,9 @@ func main() {
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
+	if lore != nil {
+		mux.HandleFunc("GET /lore", (&LorePage{Reader: lore}).Handler())
+	}
 	api.Routes(mux)
 
 	port := os.Getenv("ADMIN_PORT")

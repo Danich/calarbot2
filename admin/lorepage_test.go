@@ -130,3 +130,10 @@ func TestLorePageSaysWhenTruncated(t *testing.T) {
 		t.Errorf("truncation notice missing above loreLimit")
 	}
 }
+
+func TestLoreRouteIs404WithoutLoreTables(t *testing.T) {
+	r, _ := newLoreFixture(t, false)
+	if code, _ := getLore(t, r, ""); code != http.StatusNotFound {
+		t.Errorf("status = %d; want 404", code)
+	}
+}

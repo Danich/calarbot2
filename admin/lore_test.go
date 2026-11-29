@@ -33,6 +33,14 @@ const loreFixtureDDL = `
 
 func newLoreFixture(t *testing.T, withLoreTables bool) (*LoreReader, *sql.DB) {
 	t.Helper()
+	_, r, raw := newLoreFixtureWithStore(t, withLoreTables)
+	return r, raw
+}
+
+// newLoreFixtureWithStore also returns the settings store: page tests need a
+// Page whose Store and Lore reader sit on the same database file.
+func newLoreFixtureWithStore(t *testing.T, withLoreTables bool) (*settings.Store, *LoreReader, *sql.DB) {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "lore.db")
 	s, err := settings.New(path)
 	if err != nil {
@@ -56,7 +64,7 @@ func newLoreFixture(t *testing.T, withLoreTables bool) (*LoreReader, *sql.DB) {
 		t.Fatalf("NewLoreReader: %v", err)
 	}
 	t.Cleanup(func() { r.Close() })
-	return r, raw
+	return s, r, raw
 }
 
 func insertPersona(t *testing.T, db *sql.DB, id int64, key string) {

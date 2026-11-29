@@ -65,6 +65,19 @@ func loreLevelLabel(level int) string {
 
 func (p *LorePage) Handler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// The reader's other methods fail with a raw "no such table" on a bot
+		// built without aiAnswer, so absence is answered here.
+		has, err := p.Reader.HasLore()
+		if err != nil {
+			log.Printf("check lore tables: %v", err)
+			http.Error(w, "storage error", http.StatusInternalServerError)
+			return
+		}
+		if !has {
+			http.NotFound(w, r)
+			return
+		}
+
 		q := r.URL.Query()
 		chatID, hasChat := int64(0), false
 		if raw := q.Get("chat"); raw != "" {

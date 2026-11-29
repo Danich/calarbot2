@@ -15,9 +15,9 @@ document.querySelectorAll(".seg").forEach((seg, i) => {
   seg.querySelectorAll("input[type=radio]").forEach((r) => (r.name = "seg-" + i));
 });
 
-document.querySelectorAll(".tab").forEach((tab) => {
+document.querySelectorAll(".tab[data-tab]").forEach((tab) => {
   tab.onclick = () => {
-    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("is-active", t === tab));
+    document.querySelectorAll(".tab[data-tab]").forEach((t) => t.classList.toggle("is-active", t === tab));
     document.getElementById("channels").hidden = tab.dataset.tab !== "channels";
     document.getElementById("dms").hidden = tab.dataset.tab !== "dms";
   };
